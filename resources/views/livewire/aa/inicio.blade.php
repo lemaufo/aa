@@ -10,12 +10,12 @@ use Livewire\Volt\Component;
 
 new #[Title('Inicio')] class extends Component {
     /**
-     * Los traspasos que el cajero capturó en Microsip aparecen solos en "Por atender".
+     * Los traspasos capturados en Microsip aparecen solos en "Por atender" del personal de sucursal.
      * El programador lo hace cada minuto; aquí se adelanta (una vez por minuto) por si no está corriendo.
      */
     public function mount(\App\Services\AltaPedido $alta): void
     {
-        if (config('aa.origen') !== 'firebird' || ! in_array(auth()->user()->rol, [\App\Enums\Rol::Cajero, \App\Enums\Rol::Admin], true)) {
+        if (config('aa.origen') !== 'firebird' || ! \App\Support\Flujo::tieneRol(auth()->user(), \App\Enums\Rol::deSucursal())) {
             return;
         }
 

@@ -28,17 +28,27 @@ enum Rol: string
     {
         return match ($this) {
             self::Admin => 'Puedes operar cualquier paso del flujo y revisar permisos.',
-            self::Cajero => 'Ligas cada traspaso con su venta cobrada y capturas los datos del pedido.',
+            self::Cajero, self::Sucursal => 'Ligas cada traspaso con su venta cobrada, capturas los datos del pedido, lo recibes en tu sucursal y lo entregas al cliente con acuse firmado.',
             self::Produccion => 'Imprimes la etiqueta, pesas, subes las fotos de evidencia y despachas a CEDIS.',
             self::Cedis => 'Recibes, pesas, validas y entregas, ya sea en CEDIS, con repartidor o hacia sucursal.',
-            self::Sucursal => 'Recibes el pedido y lo entregas al cliente con acuse firmado; la venta se actualiza sola.',
             self::Consulta => 'Consultas el estatus y la bitácora de cualquier pedido. No modificas nada.',
         };
+    }
+
+    /**
+     * Personal de sucursal: Cajero y Sucursal hacen las mismas tareas (ligar, cambiar entrega,
+     * diseño, recibir, entregar y reintentar la venta). Se conservan los dos nombres por claridad.
+     *
+     * @return list<self>
+     */
+    public static function deSucursal(): array
+    {
+        return [self::Cajero, self::Sucursal];
     }
 
     /** Cajero y Sucursal solo ven los pedidos de su propia sucursal. */
     public function limitadoASuSucursal(): bool
     {
-        return in_array($this, [self::Cajero, self::Sucursal], true);
+        return in_array($this, self::deSucursal(), true);
     }
 }

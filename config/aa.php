@@ -44,7 +44,7 @@ return [
     'conceptos_traspaso' => array_filter(array_map('trim', explode(',', (string) env('AA_CONCEPTOS_TRASPASO', '223048')))),
 
     /*
-    | Los traspasos capturados directo en Microsip con esos conceptos entran solos como pedido EN EXPERTOS
+    | Los traspasos con esos conceptos, capturados en Microsip o en AdminExpertos, entran solos como pedido EN EXPERTOS
     | (comando aa:importar-traspasos, cada minuto y al abrir Inicio). Solo los de esta fecha en adelante.
     | El pedido queda en la sucursal (almacén) que capturó el traspaso. Esta se usa solo si salió de un almacén
     | que no es sucursal (CEDIS) y no trae destino; debe llamarse igual que la del cajero.

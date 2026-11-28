@@ -17,7 +17,7 @@ interface TraspasosExpertos
     public function leer(string $folio): ?array;
 
     /**
-     * Folios de los traspasos capturados directo en Microsip (no los que genera Expertos) desde esa fecha,
+     * Folios de los traspasos de salida desde esa fecha, capturados en Microsip o en AdminExpertos,
      * sin cancelados. Son los que entran solos como pedido.
      *
      * @return list<string>

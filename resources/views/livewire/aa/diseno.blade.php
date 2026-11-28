@@ -27,10 +27,10 @@ new class extends Component {
         $this->pedido = $pedido;
     }
 
-    /** La caja, antes de que el pedido quede producido. */
+    /** Personal de sucursal (cajero o sucursal), antes de que el pedido quede producido. */
     public function puedeAdjuntar(): bool
     {
-        return Flujo::tieneRol(auth()->user(), [Rol::Cajero])
+        return Flujo::tieneRol(auth()->user(), Rol::deSucursal())
             && $this->pedido->esVisiblePara(auth()->user())
             && in_array($this->pedido->estatus, [Estatus::EnExpertos, Estatus::Cobrado], true);
     }

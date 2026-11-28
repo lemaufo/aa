@@ -16,12 +16,12 @@ EN EXPERTOS → COBRADO → PRODUCIDO → ENVIADO A CEDIS → VALIDADO → EN CE
 
 | Estatus | Quién lo mueve | Qué pasó |
 |---|---|---|
-| EN EXPERTOS | Cajero | El traspaso se registró en la app; falta ligarlo con el ticket cobrado |
+| EN EXPERTOS | Cajero o Sucursal | El traspaso se registró en la app; falta ligarlo con el ticket cobrado |
 | COBRADO | Producción | El ticket se validó; producción ya puede fabricar |
 | PRODUCIDO | Producción | Etiqueta, peso y fotos listos; falta despacharlo a CEDIS |
 | ENVIADO A CEDIS | CEDIS | Va en camino; CEDIS lo recibe escaneando la etiqueta |
 | VALIDADO | CEDIS | Recibido; falta decidir cómo sale |
-| EN CEDIS / ENVIADO A CLIENTE / ENVIADO A SUCURSAL | CEDIS o Sucursal | Según la forma de entrega que eligió la caja |
+| EN CEDIS / ENVIADO A CLIENTE / ENVIADO A SUCURSAL | CEDIS, o Cajero/Sucursal | Según la forma de entrega que eligió la caja |
 | ENTREGADO | — | Entregado con acuse firmado; la venta queda marcada como entregada en Microsip |
 | CANCELADO | — | El traspaso se canceló en AdminExpertos. Solo pasa mientras está EN EXPERTOS |
 
@@ -31,9 +31,14 @@ La app **nunca cancela por su cuenta**: lee la cancelación que se hizo en Admin
 
 <br>
 
-## Cajero
+## Cajero y Sucursal
 
-1. **Captura el traspaso en Microsip** con el concepto *TRASPASO DE SALIDA*. En menos de un minuto aparece solo
+Los roles **Cajero** y **Sucursal** hacen lo mismo: el personal de la sucursal liga la venta, recibe el pedido
+y lo entrega al cliente. Los dos solo ven los pedidos de **su sucursal**.
+
+### Ligar la venta
+
+1. **Captura el traspaso** en AdminExpertos o en Microsip (concepto *TRASPASO DE SALIDA*). En menos de un minuto aparece solo
    en tu *Inicio*, en *Por atender*, con lo que escribiste en la descripción. No hay que buscarlo.
    - Si el traspaso trae varios artículos, el pedido toma el primero (un pedido = un artículo).
 
@@ -51,7 +56,16 @@ La app **nunca cancela por su cuenta**: lee la cancelación que se hizo en Admin
 
 4. **Cambiar datos de entrega**: se puede hasta que el pedido llegue a CEDIS; pide **tu contraseña** y queda en la bitácora.
 
-Solo ves los pedidos de tu sucursal.
+### Recibir y entregar en sucursal
+
+1. **Recibe** el pedido escaneando la etiqueta.
+
+2. **Avisa al cliente** con *Avisar al cliente por WhatsApp*: abre WhatsApp con el mensaje escrito; tú decides si lo
+   envías. (CEDIS tiene el mismo botón cuando el cliente recoge ahí.)
+
+3. **Entrega al cliente**: escanea la etiqueta, nombre de quien recibe y **foto del acuse firmado** (obligatorios).
+
+4. Igual que en CEDIS: si Microsip no se actualizó, usa **Reintentar ahora**.
 
 ---
 
@@ -90,23 +104,6 @@ Tres pasos, en orden; el siguiente no se habilita hasta terminar el anterior.
 
 4. Al entregar, la venta se marca como entregada en Microsip. Si Microsip no responde, el pedido queda entregado
    con un aviso rojo y el botón **Reintentar ahora**.
-
----
-
-<br>
-
-## Sucursal
-
-1. **Recibe** el pedido escaneando la etiqueta.
-
-2. **Avisa al cliente** con *Avisar al cliente por WhatsApp*: abre WhatsApp con el mensaje escrito; tú decides si lo
-   envías. (CEDIS tiene el mismo botón cuando el cliente recoge ahí.)
-
-3. **Entrega al cliente**: escanea la etiqueta, nombre de quien recibe y **foto del acuse firmado** (obligatorios).
-
-4. Igual que CEDIS: si Microsip no se actualizó, usa **Reintentar ahora**.
-
-Solo ves los pedidos de tu sucursal.
 
 ---
 

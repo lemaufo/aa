@@ -351,10 +351,11 @@ app. Con `--mapa` escribe `docs/firebird/mapa-tablas.md` (columnas y triggers); 
 por nombre; con `--tabla=NOMBRE` (repetible) elige qué tablas documentar. Solo lee, nunca escribe en Microsip.
 
 Con Microsip conectado, los pedidos nacen solos: `aa:importar-traspasos` (cada minuto y al abrir *Inicio* el cajero
-o el administrador) da de alta como EN EXPERTOS cada traspaso capturado en Microsip Inventarios
-(`SISTEMA_ORIGEN` = IN) con el concepto `AA_CONCEPTOS_TRASPASO` (por defecto 223048 = TRASPASO DE SALIDA), desde
-`AA_TRASPASOS_DESDE`. Como no traen destino, quedan en la sucursal `AA_SUCURSAL_TRASPASOS_MICROSIP` (por defecto
-`PASO DEL TORO`), que debe llamarse igual que la del cajero. Los resurtidos que genera Expertos no entran.
+o el personal de sucursal) da de alta como EN EXPERTOS cada traspaso de salida que llega a Microsip con el
+concepto `AA_CONCEPTOS_TRASPASO` (por defecto 223048 = TRASPASO DE SALIDA), desde `AA_TRASPASOS_DESDE`: los
+capturados en Microsip Inventarios (`SISTEMA_ORIGEN` = IN) y los de AdminExpertos (`SISTEMA_ORIGEN` = EX; destino y
+estatus se leen de Expertos). Quedan en la sucursal que capturó el traspaso o, si salió de CEDIS, en su destino;
+`AA_SUCURSAL_TRASPASOS_MICROSIP` (por defecto `PASO DEL TORO`) solo si no hay ninguna de las dos.
 
 Un traspaso de Expertos se puede dar de alta a mano por consola:
 `php artisan aa:importar-traspaso TSA013341 --partida=1` (opciones `--cliente=` y `--sucursal=`).

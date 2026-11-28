@@ -57,7 +57,10 @@ class FirebirdTraspasos implements TraspasosExpertos
         return $traspaso;
     }
 
-    /** SISTEMA_ORIGEN IN = capturado en Microsip Inventarios; los de Expertos llegan como EX. */
+    /**
+     * Traspasos de salida que llegaron a Microsip desde esa fecha: SISTEMA_ORIGEN IN = capturado en Microsip
+     * Inventarios, EX = capturado en AdminExpertos (mismo folio; leer() toma destino y estatus de Expertos).
+     */
     public function deMicrosipDesde(string $fecha): array
     {
         $conceptos = $this->conceptos();
@@ -68,7 +71,7 @@ class FirebirdTraspasos implements TraspasosExpertos
 
         return array_map(fn ($f) => Microsip::fila($f)['folio'], Microsip::db()->select(
             "select d.folio from doctos_in d
-              where d.concepto_in_id in ({$this->marcas($conceptos)}) and d.sistema_origen = 'IN'
+              where d.concepto_in_id in ({$this->marcas($conceptos)}) and d.sistema_origen in ('IN', 'EX')
                 and d.cancelado = 'N' and d.fecha >= ?
               order by d.docto_in_id",
             [...$conceptos, $fecha]

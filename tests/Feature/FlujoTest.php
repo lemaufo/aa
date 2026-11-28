@@ -20,6 +20,39 @@ it('solo el cajero de la sucursal liga un traspaso en Expertos', function () {
         ->and(Flujo::puede(usuario(Rol::Admin), 'ligar', $p))->toBeTrue();
 });
 
+it('cajero y sucursal hacen las mismas tareas de su sucursal', function (Rol $rol) {
+    $yo = usuario($rol);
+    $otra = usuario($rol, 'Sucursal Norte');
+    $casos = [
+        'ligar' => pedido(),
+        'cambiar_entrega' => pedido(Estatus::Cobrado),
+        'recibir_sucursal' => pedido(Estatus::EnviadoASucursal, ['forma_entrega' => FormaEntrega::Sucursal]),
+        'entregar_sucursal' => pedido(Estatus::EnSucursal, ['forma_entrega' => FormaEntrega::Sucursal]),
+        'reintentar_venta' => pedido(Estatus::Entregado, ['forma_entrega' => FormaEntrega::Sucursal, 'venta_sync_estado' => 'error']),
+    ];
+
+    foreach ($casos as $accion => $p) {
+        expect(Flujo::puede($yo, $accion, $p))->toBeTrue("{$rol->value} debería poder {$accion}")
+            ->and(Flujo::puede($otra, $accion, $p))->toBeFalse("{$rol->value} de otra sucursal no debería poder {$accion}");
+    }
+
+    expect(Flujo::puede($yo, 'imprimir_etiqueta', $casos['cambiar_entrega']))->toBeFalse()
+        ->and(Flujo::puede($yo, 'validar', pedido(Estatus::EnviadoACedis)))->toBeFalse();
+})->with([Rol::Cajero, Rol::Sucursal]);
+
+it('el cajero puede recibir y entregar, y el usuario de sucursal puede ligar', function () {
+    $flujo = app(FlujoService::class);
+    $p = pedido(Estatus::EnviadoASucursal, ['forma_entrega' => FormaEntrega::Sucursal]);
+    $cajero = usuario(Rol::Cajero);
+
+    $p = $flujo->aplicar($p, 'recibir_sucursal', $cajero);
+    $p = $flujo->aplicar($p, 'entregar_sucursal', $cajero, ['recibe_nombre' => 'Juan Pérez', 'acuse_path' => 'x.jpg']);
+    expect($p->estatus)->toBe(Estatus::Entregado);
+
+    $nuevo = $flujo->aplicar(pedido(), 'ligar', usuario(Rol::Sucursal), ['folio_venta' => 'V-SUC-1']);
+    expect($nuevo->estatus)->toBe(Estatus::Cobrado);
+});
+
 it('no aplica una acción desde un estatus que no le corresponde', function () {
     $p = pedido(Estatus::Cobrado);
 

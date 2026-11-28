@@ -25,14 +25,14 @@ final class Flujo
         return [
             'ligar' => [
                 'titulo' => 'Traspaso ligado a la venta',
-                'roles' => [Rol::Cajero],
+                'roles' => Rol::deSucursal(),
                 'desde' => [Estatus::EnExpertos],
                 'hacia' => Estatus::Cobrado,
             ],
-            // Antes de que llegue a CEDIS, con la contraseña del cajero.
+            // Antes de que llegue a CEDIS, con la contraseña de quien lo cambia.
             'cambiar_entrega' => [
                 'titulo' => 'Datos de entrega modificados',
-                'roles' => [Rol::Cajero],
+                'roles' => Rol::deSucursal(),
                 'desde' => [Estatus::Cobrado, Estatus::Producido],
                 'hacia' => null,
             ],
@@ -86,20 +86,20 @@ final class Flujo
             ],
             'recibir_sucursal' => [
                 'titulo' => 'Recibido en sucursal',
-                'roles' => [Rol::Sucursal],
+                'roles' => Rol::deSucursal(),
                 'desde' => [Estatus::EnviadoASucursal],
                 'hacia' => Estatus::EnSucursal,
             ],
             'entregar_sucursal' => [
                 'titulo' => 'Entregado al cliente',
-                'roles' => [Rol::Sucursal],
+                'roles' => Rol::deSucursal(),
                 'desde' => [Estatus::EnSucursal],
                 'hacia' => Estatus::Entregado,
             ],
             // La venta se actualiza sola al entregar; si Microsip falló, se reintenta aquí.
             'reintentar_venta' => [
                 'titulo' => 'Reintento de actualización de venta',
-                'roles' => [Rol::Cedis, Rol::Sucursal],
+                'roles' => [Rol::Cedis, ...Rol::deSucursal()],
                 'desde' => [Estatus::Entregado],
                 'hacia' => null,
             ],
