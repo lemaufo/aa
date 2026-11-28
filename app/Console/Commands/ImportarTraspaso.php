@@ -16,7 +16,7 @@ class ImportarTraspaso extends Command
         {folio : Folio del traspaso en Expertos o Microsip, ej. TSA013341}
         {--partida=1 : Partida del traspaso que se convierte en pedido}
         {--cliente= : Nombre del cliente (en caja se puede corregir al ligar)}
-        {--sucursal= : Sucursal del pedido en la app; por defecto el destino del traspaso}';
+        {--sucursal= : Sucursal del pedido en la app; por defecto la que capturó el traspaso (o su destino si salió de CEDIS)}';
 
     protected $description = 'Crea un pedido a partir de un traspaso real de AdminExpertos o Microsip';
 

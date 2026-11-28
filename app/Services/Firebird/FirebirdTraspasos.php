@@ -82,13 +82,33 @@ class FirebirdTraspasos implements TraspasosExpertos
         // El folio se repite entre sucursales de origen; manda el más reciente.
         $traspaso = Microsip::fila(Microsip::db()->selectOne(
             "select first 1 t.exp_trasp_id as id, t.folio, t.estatus, t.fecha, s.nombre as destino, t.observaciones,
-                    'Expertos' as origen
+                    'Expertos' as origen, t.almacen_id as almacen_origen_id, ao.nombre as sucursal_origen
                from exp_traspasos t left join exp_sync_sucursales s on s.sucursal_id = t.destino
+                    left join almacenes ao on ao.almacen_id = t.almacen_id
               where t.folio = ? order by t.exp_trasp_id desc",
             [$folio]
         ));
 
-        return $traspaso ?? $this->deMicrosip($folio);
+        return $this->conSucursalOrigen($traspaso ?? $this->deMicrosip($folio));
+    }
+
+    /**
+     * El almacén que captura el traspaso es la sucursal que levantó el pedido. CEDIS, producción o tránsito
+     * (aa.almacenes_no_sucursal) no son sucursal: queda null y manda el destino.
+     */
+    private function conSucursalOrigen(?array $traspaso): ?array
+    {
+        if ($traspaso === null) {
+            return null;
+        }
+
+        $fuera = array_map('intval', (array) config('aa.almacenes_no_sucursal'));
+        if (in_array((int) $traspaso['almacen_origen_id'], $fuera, true)) {
+            $traspaso['sucursal_origen'] = null;
+        }
+        unset($traspaso['almacen_origen_id']);
+
+        return $traspaso;
     }
 
     /** Traspaso de salida capturado en Microsip. CANCELADO = 'S' se traduce al mismo estatus C de Expertos. */
@@ -102,8 +122,10 @@ class FirebirdTraspasos implements TraspasosExpertos
 
         return Microsip::fila(Microsip::db()->selectOne(
             "select first 1 d.docto_in_id as id, d.folio, case when d.cancelado = 'S' then 'C' else 'A' end as estatus,
-                    d.fecha, a.nombre as destino, d.descripcion as observaciones, 'Microsip' as origen
+                    d.fecha, a.nombre as destino, d.descripcion as observaciones, 'Microsip' as origen,
+                    d.almacen_id as almacen_origen_id, ao.nombre as sucursal_origen
                from doctos_in d left join almacenes a on a.almacen_id = d.almacen_destino_id
+                    left join almacenes ao on ao.almacen_id = d.almacen_id
               where d.folio = ? and d.concepto_in_id in ({$this->marcas($conceptos)})
               order by d.docto_in_id desc",
             [$folio, ...$conceptos]

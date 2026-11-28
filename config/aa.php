@@ -46,7 +46,8 @@ return [
     /*
     | Los traspasos capturados directo en Microsip con esos conceptos entran solos como pedido EN EXPERTOS
     | (comando aa:importar-traspasos, cada minuto y al abrir Inicio). Solo los de esta fecha en adelante.
-    | No traen sucursal destino: se asignan a esta, que debe llamarse igual que la del cajero.
+    | El pedido queda en la sucursal (almacén) que capturó el traspaso. Esta se usa solo si salió de un almacén
+    | que no es sucursal (CEDIS) y no trae destino; debe llamarse igual que la del cajero.
     */
     'traspasos_desde' => env('AA_TRASPASOS_DESDE', '2026-10-28'),
     'sucursal_traspasos_microsip' => env('AA_SUCURSAL_TRASPASOS_MICROSIP', 'PASO DEL TORO'),

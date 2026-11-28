@@ -111,11 +111,11 @@ it('muestra a cada rol solo el panel de su paso', function () {
 });
 
 /** Traspaso capturado en Microsip, tal como lo devuelve FirebirdTraspasos. */
-function traspasosMicrosip(array $folios): void
+function traspasosMicrosip(array $folios, ?string $sucursalOrigen = null, ?string $destino = null): void
 {
-    app()->instance(App\Contracts\TraspasosExpertos::class, new class($folios) implements App\Contracts\TraspasosExpertos
+    app()->instance(App\Contracts\TraspasosExpertos::class, new class($folios, $sucursalOrigen, $destino) implements App\Contracts\TraspasosExpertos
     {
-        public function __construct(private array $folios) {}
+        public function __construct(private array $folios, private ?string $sucursalOrigen, private ?string $destino) {}
 
         public function estaCancelado(string $folio): bool
         {
@@ -125,7 +125,8 @@ function traspasosMicrosip(array $folios): void
         public function leer(string $folio): ?array
         {
             return in_array($folio, $this->folios, true) ? [
-                'folio' => $folio, 'estatus' => 'A', 'fecha' => '2026-10-28', 'destino' => null, 'origen' => 'Microsip',
+                'folio' => $folio, 'estatus' => 'A', 'fecha' => '2026-10-28', 'destino' => $this->destino,
+                'sucursal_origen' => $this->sucursalOrigen, 'origen' => 'Microsip',
                 'observaciones' => "VERONICA CORZO\n12 LAM A 9 = 108 ML",
                 'partidas' => [['partida' => 1, 'clave' => '09003031A', 'articulo' => 'LAMINA ZINTROALUM C-26 4 PIES ACANALADA',
                     'cantidad' => 108.0, 'unidad' => 'ML', 'peso_unitario' => 4.69, 'notas' => null]],
@@ -154,6 +155,20 @@ it('el traspaso capturado en Microsip aparece solo en el Inicio del cajero, sin 
         ->and($pedido->metros_traspaso)->toBe(108.0)
         ->and($pedido->eventos()->sole()->accion)->toBe('Traspaso leído de Microsip');
 });
+
+it('el traspaso importado queda en la sucursal que lo capturó, no en la de configuración', function (?string $origen, ?string $destino, string $esperada) {
+    config(['aa.origen' => 'firebird', 'aa.sucursal_traspasos_microsip' => 'PASO DEL TORO']);
+    traspasosMicrosip(['TSA013349'], $origen, $destino);
+
+    $this->artisan('aa:importar-traspasos')->assertSuccessful();
+
+    expect(App\Models\Pedido::where('folio', 'TSA013349')->sole()->sucursal)->toBe($esperada);
+})->with([
+    'capturado en una sucursal' => ['LERDO', null, 'LERDO'],
+    'el origen manda sobre el destino' => ['CARDEL', 'LERDO', 'CARDEL'],
+    'salió de CEDIS con destino' => [null, 'ISLA', 'ISLA'],
+    'salió de CEDIS sin destino' => [null, null, 'PASO DEL TORO'],
+]);
 
 it('no duplica el traspaso al volver a importar', function () {
     config(['aa.origen' => 'firebird']);
