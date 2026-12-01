@@ -213,3 +213,27 @@ it('al editar un usuario el formulario sale debajo de su fila y no arriba de la 
     $nuevo = Volt::actingAs($admin)->test('aa.usuarios')->call('nuevo')->html();
     expect(strpos($nuevo, 'wire:submit="guardar"'))->toBeLessThan(strpos($nuevo, '<table class="w-full min-w-[34rem]'));
 });
+
+it('al actualizar Pedidos entran los traspasos nuevos, como mucho cada 10 segundos', function () {
+    config(['aa.origen' => 'firebird', 'aa.sucursal_traspasos_microsip' => 'Sucursal Centro']);
+    $cajero = usuario(Rol::Cajero);
+
+    traspasosMicrosip(['TSA020001']);
+    $this->actingAs($cajero)->get(route('pedidos.index'))->assertOk()->assertSee('TSA020001');
+
+    // Llega otro traspaso enseguida: dentro de los 10 segundos no se vuelve a consultar Microsip.
+    traspasosMicrosip(['TSA020001', 'TSA020002']);
+    $this->actingAs($cajero)->get(route('pedidos.index'))->assertDontSee('TSA020002');
+
+    $this->travel(App\Services\AltaPedido::IMPORTAR_CADA + 1)->seconds();
+    $this->actingAs($cajero)->get(route('pedidos.index'))->assertSee('TSA020002');
+});
+
+it('producción no dispara la importación al abrir Pedidos', function () {
+    config(['aa.origen' => 'firebird', 'aa.sucursal_traspasos_microsip' => 'Sucursal Centro']);
+    traspasosMicrosip(['TSA020003']);
+
+    $this->actingAs(usuario(Rol::Produccion))->get(route('pedidos.index'))->assertOk();
+
+    expect(App\Models\Pedido::where('folio', 'TSA020003')->exists())->toBeFalse();
+});

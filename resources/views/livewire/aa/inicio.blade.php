@@ -9,23 +9,10 @@ use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
 new #[Title('Inicio')] class extends Component {
-    /**
-     * Los traspasos capturados en Microsip aparecen solos en "Por atender" del personal de sucursal.
-     * El programador lo hace cada minuto; aquí se adelanta (una vez por minuto) por si no está corriendo.
-     */
+    /** Los traspasos nuevos de AdminExpertos y Microsip aparecen al actualizar la página (AltaPedido::importarAlAbrir). */
     public function mount(\App\Services\AltaPedido $alta): void
     {
-        if (config('aa.origen') !== 'firebird' || ! \App\Support\Flujo::tieneRol(auth()->user(), \App\Enums\Rol::deSucursal())) {
-            return;
-        }
-
-        if (\Illuminate\Support\Facades\Cache::add('aa:importar-traspasos', true, 60)) {
-            try {
-                $alta->importarDeMicrosip();
-            } catch (Throwable $e) {
-                report($e);
-            }
-        }
+        $alta->importarAlAbrir(auth()->user());
     }
 
     #[Computed]

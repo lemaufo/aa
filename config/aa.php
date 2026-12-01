@@ -45,11 +45,12 @@ return [
 
     /*
     | Los traspasos con esos conceptos, capturados en Microsip o en AdminExpertos, entran solos como pedido EN EXPERTOS
-    | (comando aa:importar-traspasos, cada minuto y al abrir Inicio). Solo los de esta fecha en adelante.
+    | (comando aa:importar-traspasos cada minuto, y al abrir Inicio o Pedidos). Solo los de esta fecha en adelante:
+    | la fecha en que la app empezó a operar (martes 24 de noviembre de 2026); los anteriores nunca entran.
     | El pedido queda en la sucursal (almacén) que capturó el traspaso. Esta se usa solo si salió de un almacén
     | que no es sucursal (CEDIS) y no trae destino; debe llamarse igual que la del cajero.
     */
-    'traspasos_desde' => env('AA_TRASPASOS_DESDE', '2026-10-28'),
+    'traspasos_desde' => env('AA_TRASPASOS_DESDE', '2026-11-24'),
     'sucursal_traspasos_microsip' => env('AA_SUCURSAL_TRASPASOS_MICROSIP', 'PASO DEL TORO'),
 
     /* Solo demo: simula que Microsip no responde al marcar la venta como entregada. */

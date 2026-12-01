@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Contracts\TraspasosExpertos;
 use App\Enums\Estatus;
+use App\Enums\Rol;
 use App\Models\Pedido;
 use App\Models\User;
 use App\Services\Firebird\Microsip;
+use App\Support\Flujo;
 use DomainException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -18,6 +21,9 @@ use Throwable;
  */
 class AltaPedido
 {
+    /** Segundos mínimos entre dos revisiones de traspasos nuevos al abrir Inicio o Pedidos. */
+    public const IMPORTAR_CADA = 10;
+
     public function __construct(private TraspasosExpertos $expertos) {}
 
     /**
@@ -66,6 +72,26 @@ class AltaPedido
      * solo si Microsip no la dice (salida de CEDIS sin destino).
      * Devuelve cuántos pedidos creó; un traspaso que no se pueda leer se reporta y se intenta en la siguiente vuelta.
      */
+    /**
+     * Al abrir Inicio o Pedidos el personal de sucursal (o el administrador) trae los traspasos nuevos, para que
+     * aparezcan al actualizar la página sin esperar al programador. Como mucho una vez cada IMPORTAR_CADA segundos
+     * entre todos los usuarios, para no consultar Microsip en cada recarga. Un error no rompe la pantalla.
+     */
+    public function importarAlAbrir(User $user): void
+    {
+        if (config('aa.origen') !== 'firebird' || ! Flujo::tieneRol($user, Rol::deSucursal())) {
+            return;
+        }
+
+        if (Cache::add('aa:importar-traspasos', true, self::IMPORTAR_CADA)) {
+            try {
+                $this->importarDeMicrosip();
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
     public function importarDeMicrosip(): int
     {
         $folios = $this->expertos->deMicrosipDesde((string) config('aa.traspasos_desde'));

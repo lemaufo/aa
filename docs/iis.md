@@ -350,8 +350,8 @@ php artisan config:cache; php artisan route:cache; php artisan view:cache
 app. Con `--mapa` escribe `docs/firebird/mapa-tablas.md` (columnas y triggers); con `--buscar=TEXTO` lista tablas
 por nombre; con `--tabla=NOMBRE` (repetible) elige qué tablas documentar. Solo lee, nunca escribe en Microsip.
 
-Con Microsip conectado, los pedidos nacen solos: `aa:importar-traspasos` (cada minuto y al abrir *Inicio* el cajero
-o el personal de sucursal) da de alta como EN EXPERTOS cada traspaso de salida que llega a Microsip con el
+Con Microsip conectado, los pedidos nacen solos: `aa:importar-traspasos` (cada minuto con el programador y, al
+actualizar *Inicio* o *Pedidos*, el personal de sucursal o el administrador, como mucho cada 10 segundos) da de alta como EN EXPERTOS cada traspaso de salida que llega a Microsip con el
 concepto `AA_CONCEPTOS_TRASPASO` (por defecto 223048 = TRASPASO DE SALIDA), desde `AA_TRASPASOS_DESDE`: los
 capturados en Microsip Inventarios (`SISTEMA_ORIGEN` = IN) y los de AdminExpertos (`SISTEMA_ORIGEN` = EX; destino y
 estatus se leen de Expertos). Quedan en la sucursal que capturó el traspaso o, si salió de CEDIS, en su destino;

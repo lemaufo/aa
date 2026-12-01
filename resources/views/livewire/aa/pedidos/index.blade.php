@@ -2,6 +2,7 @@
 
 use App\Enums\Estatus;
 use App\Models\Pedido;
+use App\Services\AltaPedido;
 use App\Support\Flujo;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -15,6 +16,12 @@ new #[Title('Pedidos')] class extends Component {
 
     #[Url(as: 'estado')]
     public string $filtro = 'todos';
+
+    /** Igual que Inicio: al actualizar la página entran los traspasos nuevos. */
+    public function mount(AltaPedido $alta): void
+    {
+        $alta->importarAlAbrir(auth()->user());
+    }
 
     #[Computed]
     public function base()
