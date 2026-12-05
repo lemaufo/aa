@@ -19,6 +19,7 @@ class DemoVentas implements VentasMicrosip
             'cantidad' => isset($v->cantidad) ? (float) $v->cantidad : null,
             'lineas_ajenas' => (int) $v->lineas_ajenas,
             'entregada' => (bool) $v->entregada,
+            'cliente' => $v->cliente ?? null,
         ] : null;
     }
 

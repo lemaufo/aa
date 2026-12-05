@@ -36,6 +36,9 @@ new class extends Component {
 
     public bool $ticketOk = false;
 
+    /** Cliente que se tomó del ticket de Microsip; si la cajera no lo cambió, se reemplaza al cambiar de ticket. */
+    public string $clienteDelTicket = '';
+
     public function mount(Pedido $pedido): void
     {
         $this->pedido = $pedido;
@@ -58,10 +61,16 @@ new class extends Component {
     /** Al salir del campo del ticket se valida contra Microsip y el traspaso. */
     public function verificarTicket(): void
     {
+        $validador = app(ValidadorTicket::class);
         $this->ticketErrores = trim($this->folio_venta) === ''
             ? []
-            : app(ValidadorTicket::class)->validar($this->pedido, $this->folio_venta);
+            : $validador->validar($this->pedido, $this->folio_venta);
         $this->ticketOk = trim($this->folio_venta) !== '' && $this->ticketErrores === [];
+
+        // El nombre del cliente sale del ticket; lo que la cajera ya escribió a mano no se toca.
+        if ($this->ticketOk && (trim($this->cliente) === '' || $this->cliente === $this->clienteDelTicket)) {
+            $this->cliente = $this->clienteDelTicket = (string) $validador->cliente;
+        }
     }
 
     public function ligar(FlujoService $flujo): void
@@ -154,7 +163,10 @@ new class extends Component {
                 @endif
             </div>
 
-            <x-aa.campo label="Cliente" for="cliente" :error="$errors->first('cliente')">
+            <x-aa.campo label="Cliente" for="cliente" :error="$errors->first('cliente')"
+                        :ayuda="$clienteDelTicket !== '' && $cliente === $clienteDelTicket
+                            ? 'Tomado del ticket de Microsip. Puedes corregirlo.'
+                            : ($ticketOk && trim($cliente) === '' ? 'El ticket es de Público en general: escribe el nombre del cliente.' : null)">
                 <input id="cliente" type="text" wire:model="cliente" class="input" placeholder="Nombre o razón social" autocomplete="off"
                        @error('cliente') aria-invalid="true" @enderror>
             </x-aa.campo>

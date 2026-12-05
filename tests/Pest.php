@@ -92,10 +92,10 @@ function pedido(App\Enums\Estatus $estatus = App\Enums\Estatus::EnExpertos, arra
 }
 
 /** Ticket en la tabla demo de Microsip. */
-function venta(string $folio, string $estado = 'pagada', string $articulo = 'Lámina acanalada cal. 26', int $ajenas = 0): void
+function venta(string $folio, string $estado = 'pagada', string $articulo = 'Lámina acanalada cal. 26', int $ajenas = 0, ?string $cliente = null): void
 {
     Illuminate\Support\Facades\DB::table('demo_ventas')->updateOrInsert(['folio' => $folio], [
-        'estado' => $estado, 'articulo' => $articulo, 'lineas_ajenas' => $ajenas,
+        'estado' => $estado, 'articulo' => $articulo, 'lineas_ajenas' => $ajenas, 'cliente' => $cliente,
         'entregada' => false, 'created_at' => now(), 'updated_at' => now(),
     ]);
 }

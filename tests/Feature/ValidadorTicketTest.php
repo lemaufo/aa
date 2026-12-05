@@ -73,3 +73,35 @@ it('exige que el ticket venda la misma cantidad que el traspaso', function (floa
     'de menos' => [55.0, false],
     'de más' => [61.5, false],
 ]);
+
+it('toma el nombre del cliente del ticket, salvo el de Público en general', function (?string $enMicrosip, ?string $esperado) {
+    expect(ValidadorTicket::nombreCliente($enMicrosip))->toBe($esperado);
+})->with([
+    'con nombre' => ['MORGADO INTEGRAL SOLUTION', 'MORGADO INTEGRAL SOLUTION'],
+    'espacios dobles' => ['  GERARDO LOPEZ  PEREZ ', 'GERARDO LOPEZ PEREZ'],
+    'público en general' => ['PUBLICO EN GENERAL', null],
+    'público de sucursal' => ['PUBLICO EN GENERAL LR', null],
+    'con acento' => ['Público en General', null],
+    'vacío' => ['', null],
+    'sin cliente' => [null, null],
+]);
+
+it('al validar el ticket llena el cliente sin pisar lo que escribió la cajera', function () {
+    $p = pedido(extra: ['cliente' => App\Models\Pedido::CLIENTE_POR_CAPTURAR]);
+    venta('A00000004', cliente: 'GERARDO LOPEZ  PEREZ');
+    venta('A00000003', cliente: 'MORGADO INTEGRAL SOLUTION');
+    venta('A00000008', cliente: 'PUBLICO EN GENERAL');
+    $ligar = Livewire\Volt\Volt::actingAs(usuario(App\Enums\Rol::Cajero))->test('aa.acciones.ligar', ['pedido' => $p]);
+
+    $ligar->assertSet('cliente', '')
+        ->set('folio_venta', 'A00000004')->call('verificarTicket')
+        ->assertSet('ticketOk', true)->assertSet('cliente', 'GERARDO LOPEZ PEREZ')->assertSee('Tomado del ticket de Microsip')
+        // Cambió de ticket sin tocar el nombre: se actualiza.
+        ->set('folio_venta', 'A00000003')->call('verificarTicket')->assertSet('cliente', 'MORGADO INTEGRAL SOLUTION')
+        // Público en general: no hay nombre que poner.
+        ->set('folio_venta', 'A00000008')->call('verificarTicket')->assertSet('cliente', '')
+        ->assertSee('El ticket es de Público en general')
+        // Lo que escribe la cajera manda.
+        ->set('cliente', 'Doña Adelaida')->set('folio_venta', 'A00000004')->call('verificarTicket')
+        ->assertSet('cliente', 'Doña Adelaida');
+});

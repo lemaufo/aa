@@ -47,6 +47,7 @@ class FirebirdVentas implements VentasMicrosip
             )),
             'lineas_ajenas' => count(array_filter($lineas, fn ($l) => $l['articulo_id'] !== $principal['articulo_id'])),
             'entregada' => $docto['entregado'] === 'S',
+            'cliente' => trim((string) $docto['cliente']) ?: null,
         ];
     }
 
@@ -82,8 +83,9 @@ class FirebirdVentas implements VentasMicrosip
     private function docto(string $folio): ?array
     {
         return Microsip::fila(Microsip::db()->selectOne(
-            "select first 1 p.docto_pv_id, p.folio, p.estatus, p.aplicado, l.entregado
+            "select first 1 p.docto_pv_id, p.folio, p.estatus, p.aplicado, l.entregado, c.nombre as cliente
                from doctos_pv p left join libres_vta_pv l on l.docto_pv_id = p.docto_pv_id
+                    left join clientes c on c.cliente_id = p.cliente_id
               where p.tipo_docto in ('V', 'F') and p.folio = ?
               order by case p.aplicado when 'S' then 0 else 1 end, p.docto_pv_id desc",
             [Microsip::folio($folio)]

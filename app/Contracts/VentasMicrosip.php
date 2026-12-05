@@ -6,8 +6,9 @@ namespace App\Contracts;
 interface VentasMicrosip
 {
     /**
-     * @return array{folio: string, estado: string, articulo: string, cantidad: ?float, lineas_ajenas: int, entregada: bool}|null
+     * @return array{folio: string, estado: string, articulo: string, cantidad: ?float, lineas_ajenas: int, entregada: bool, cliente: ?string}|null
      *         estado: pagada | pendiente | cancelada. cantidad: unidades vendidas del artículo (null = no se sabe, no se valida).
+     *         cliente: nombre del cliente del ticket tal como está en Microsip (puede ser "PUBLICO EN GENERAL").
      *         Null si el ticket no existe.
      */
     public function consultar(string $folio): ?array;

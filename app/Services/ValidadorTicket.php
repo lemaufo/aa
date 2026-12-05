@@ -13,6 +13,9 @@ use Throwable;
  */
 class ValidadorTicket
 {
+    /** Cliente del último ticket consultado, listo para el pedido; null si no tiene o es "Público en general". */
+    public ?string $cliente = null;
+
     public function __construct(
         private VentasMicrosip $ventas,
         private TraspasosExpertos $traspasos,
@@ -43,6 +46,8 @@ class ValidadorTicket
             return ["El ticket {$folio} no existe en Microsip."];
         }
 
+        $this->cliente = self::nombreCliente($ticket['cliente'] ?? null);
+
         $errores = [];
 
         if ($ticket['estado'] === 'cancelada') {
@@ -72,6 +77,21 @@ class ValidadorTicket
         }
 
         return $errores;
+    }
+
+    /**
+     * Nombre del cliente del ticket para mostrarlo en el pedido: sin espacios dobles. Null si viene vacío o es el
+     * cliente genérico de mostrador ("PUBLICO EN GENERAL", también con sufijo de sucursal como "PUBLICO EN GENERAL LR").
+     */
+    public static function nombreCliente(?string $nombre): ?string
+    {
+        $nombre = trim(preg_replace('/\s+/u', ' ', (string) $nombre));
+
+        if ($nombre === '' || preg_match('/^p[uú]blico en general\b/iu', $nombre)) {
+            return null;
+        }
+
+        return $nombre;
     }
 
     private function numero(float $n): string
