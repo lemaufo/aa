@@ -383,6 +383,48 @@ $disparo = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (Ne
 Register-ScheduledTask -TaskName "aa schedule:run" -Action $accion -Trigger $disparo -User "SYSTEM" -RunLevel Highest
 ```
 
+### Respaldos automáticos
+
+Cada noche, con la misma tarea `schedule:run`: **1:30** borra respaldos viejos, **2:00** respalda y **8:00** revisa
+que el último sea de menos de un día. Se respalda la **base MySQL de la app** (pedidos, bitácora, usuarios, dispositivos)
+y las **evidencias** (`storage/app`: fotos, acuses, diseños) en un `.zip` **cifrado con AES-256**. La base de Microsip
+no se respalda aquí (es del cliente). Se conservan todos los de 7 días, uno diario por 30 días, uno semanal por 8
+semanas, uno mensual por 12 meses y uno anual por 2 años (máx. 5 GB).
+
+En el `.env` del servidor:
+
+```
+AA_RESPALDOS=true
+AA_RESPALDO_RUTA=D:\Respaldos\aa              # mejor otro disco que el de la app; vacío = storage\respaldos
+AA_RESPALDO_PASSWORD=una-contraseña-larga      # guárdala también FUERA del servidor: sin ella no se abre el zip
+AA_RESPALDO_CORREO=sistemas@ejemplo.com        # aviso si falla; requiere MAIL_* (SMTP) configurado
+AA_MYSQLDUMP_RUTA="C:\Program Files\MySQL\MySQL Server 8.4\bin"   # si mysqldump no está en el PATH
+```
+
+Luego `php artisan optimize:clear && php artisan optimize` y una prueba: `php artisan backup:run`. El resultado se ve en
+**Respaldos** (menú de SYSDBA): estado de la configuración, los zip del servidor (con *Descargar*), la bitácora y el
+botón *Respaldar ahora*.
+
+**Google Drive (copia fuera de la oficina).** Sirve con Gmail o con Google Workspace:
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto, habilita **Google Drive API** y en
+   *Pantalla de consentimiento OAuth* elige *Externo* (o *Interno* con Workspace), agrega la cuenta como usuario de
+   prueba y **publica la app** (en modo prueba el permiso vence a los 7 días).
+2. *Credenciales → Crear credenciales → ID de cliente de OAuth → App de escritorio*. Copia el ID y el secreto a
+   `GOOGLE_DRIVE_CLIENT_ID` y `GOOGLE_DRIVE_CLIENT_SECRET`.
+3. En el servidor: `php artisan aa:google-drive-token`. Abre la dirección que muestra con la cuenta de Google de los
+   respaldos, acepta, y pega el código. Copia la línea `GOOGLE_DRIVE_REFRESH_TOKEN=...` al `.env`.
+4. `php artisan optimize:clear && php artisan optimize` y `php artisan backup:run`. En Drive aparece la carpeta
+   `Respaldos Trazabilidad AA` (`GOOGLE_DRIVE_FOLDER`). La app solo ve lo que ella misma sube, no el resto del Drive.
+
+**Restaurar** (pruébalo una vez al mes en una máquina de prueba):
+
+1. Abre el zip con **7-Zip** (el Explorador de Windows no abre zip con AES-256) y la contraseña de `AA_RESPALDO_PASSWORD`.
+2. Base: `db-dumps\mysql-aa.sql` → `mysql -u root -p aa < mysql-aa.sql` (en una base vacía).
+3. Evidencias: copia la carpeta `app` del zip sobre `storage\app`.
+
+El `.env` no va en el respaldo: guárdalo aparte, en un lugar seguro.
+
 ---
 
 <br>

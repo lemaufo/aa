@@ -61,6 +61,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Respaldos (config/backup.php): mysqldump consistente sin bloquear la app mientras corre.
+            'dump' => [
+                'dump_binary_path' => env('AA_MYSQLDUMP_RUTA', ''),
+                'use_single_transaction' => true,
+                'timeout' => 300,
+            ],
         ],
 
         'mariadb' => [

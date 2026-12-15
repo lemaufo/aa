@@ -53,6 +53,22 @@ return [
     'traspasos_desde' => env('AA_TRASPASOS_DESDE', '2026-11-24'),
     'sucursal_traspasos_microsip' => env('AA_SUCURSAL_TRASPASOS_MICROSIP', 'PASO DEL TORO'),
 
+    /*
+    | Respaldos automáticos (spatie/laravel-backup, config/backup.php): base MySQL de la app y evidencias
+    | (storage/app), en un .zip cifrado. Se guardan en el servidor (AA_RESPALDO_RUTA) y, si está configurado,
+    | en Google Drive (GOOGLE_DRIVE_*). Ver docs/iis.md, sección Respaldos.
+    */
+    'respaldos' => [
+        // Programados cada noche (respaldo 02:00, limpieza 01:30, revisión 08:00). En desarrollo: false.
+        'activos' => (bool) env('AA_RESPALDOS', false),
+        // Contraseña del .zip (AES-256). Sin ella el zip sale sin cifrar: en el servidor es obligatoria.
+        'password' => env('AA_RESPALDO_PASSWORD'),
+        // A quién avisar si un respaldo falla o tiene más de un día. Vacío = solo queda en el log.
+        'correo' => env('AA_RESPALDO_CORREO'),
+        // Carpeta donde está mysqldump.exe (ej. C:\Program Files\MySQL\MySQL Server 8.4\bin). Vacío = el PATH.
+        'mysqldump' => env('AA_MYSQLDUMP_RUTA'),
+    ],
+
     /* Solo demo: simula que Microsip no responde al marcar la venta como entregada. */
     'demo_falla_microsip' => (bool) env('AA_DEMO_FALLA_MICROSIP', false),
 

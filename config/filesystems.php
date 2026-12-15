@@ -57,6 +57,23 @@ return [
             'throw' => false,
         ],
 
+        // Respaldos (spatie/laravel-backup): copia en el servidor. Fuera de storage/app para no respaldar respaldos.
+        'respaldos' => [
+            'driver' => 'local',
+            'root' => env('AA_RESPALDO_RUTA') ?: storage_path('respaldos'),
+            'throw' => true,
+        ],
+
+        // Respaldos en Google Drive (driver registrado en AppServiceProvider). Solo se usa si hay refresh token.
+        'google' => [
+            'driver' => 'google',
+            'clientId' => env('GOOGLE_DRIVE_CLIENT_ID'),
+            'clientSecret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+            'refreshToken' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+            'folder' => env('GOOGLE_DRIVE_FOLDER', 'Respaldos Trazabilidad AA'),
+            'throw' => true,
+        ],
+
     ],
 
     /*

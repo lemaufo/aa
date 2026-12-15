@@ -7,7 +7,11 @@ use App\Contracts\TraspasosExpertos;
 use App\Contracts\UsuariosMicrosip;
 use App\Contracts\VentasMicrosip;
 use App\Http\Middleware\DispositivoAutorizado;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Storage;
+use League\Flysystem\Filesystem;
 use Livewire\Livewire;
+use Masbug\Flysystem\GoogleDriveAdapter;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,5 +36,17 @@ class AppServiceProvider extends ServiceProvider
     {
         // Para que las acciones de Livewire (no solo la carga de la página) también exijan equipo autorizado.
         Livewire::addPersistentMiddleware([DispositivoAutorizado::class]);
+
+        // Disco "google" para los respaldos: Google Drive con el refresh token de aa:google-drive-token.
+        Storage::extend('google', function ($app, array $config) {
+            $cliente = new \Google\Client;
+            $cliente->setClientId((string) $config['clientId']);
+            $cliente->setClientSecret((string) $config['clientSecret']);
+            $cliente->refreshToken((string) $config['refreshToken']);
+
+            $adaptador = new GoogleDriveAdapter(new \Google\Service\Drive($cliente), $config['folder'] ?? '/');
+
+            return new FilesystemAdapter(new Filesystem($adaptador, $config), $adaptador, $config);
+        });
     }
 }

@@ -16,6 +16,10 @@
             $enlaces[] = ['ruta' => 'articulos', 'patron' => 'articulos', 'texto' => 'Artículos', 'icono' => 'cube'];
             $enlaces[] = ['ruta' => 'dispositivos', 'patron' => 'dispositivos', 'texto' => 'Dispositivos autorizados', 'icono' => 'lock-closed'];
         }
+
+        if ($usuario->esSysdba()) {
+            $enlaces[] = ['ruta' => 'respaldos', 'patron' => 'respaldos', 'texto' => 'Respaldos', 'icono' => 'archive-box'];
+        }
     }
 @endphp
 <!DOCTYPE html>

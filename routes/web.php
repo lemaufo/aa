@@ -55,6 +55,9 @@ Route::middleware('auth')->group(function () {
 
             // Equipos autorizados (solo administrador: la propia pantalla lo verifica).
             Volt::route('dispositivos', 'aa.dispositivos')->name('dispositivos');
+
+            // Respaldos de la base y las evidencias (solo SYSDBA: la propia pantalla lo verifica).
+            Volt::route('respaldos', 'aa.respaldos')->name('respaldos');
         });
     });
 });
