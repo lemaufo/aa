@@ -169,7 +169,11 @@ new #[Title('Respaldos')] class extends Component {
                                     @if ($r->tamano)<span class="text-acero"> · {{ Respaldo::tamanoLegible($r->tamano) }}</span>@endif
                                 @else
                                     <span class="font-semibold text-peligro">Falló</span>
-                                    <span class="block text-[15px] text-acero">{{ \Illuminate\Support\Str::limit($r->mensaje, 160) }}</span>
+                                    <span class="block text-[15px] font-medium">{{ $r->resumenError() }}</span>
+                                    <details class="mt-1 text-[15px] text-acero">
+                                        <summary class="cursor-pointer">Ver el error completo</summary>
+                                        <pre class="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-plancha px-3 py-2 text-[13px]">{{ $r->mensaje }}</pre>
+                                    </details>
                                 @endif
                             </td>
                             <td class="px-3 py-3 text-acero">{{ $r->user?->username ?? 'Programado' }}</td>

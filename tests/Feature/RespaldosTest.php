@@ -10,6 +10,7 @@ use Spatie\Backup\Events\BackupHasFailed;
 // Respaldos automáticos (spatie/laravel-backup): pantalla solo para SYSDBA, zip cifrado y bitácora.
 
 beforeEach(function () {
+    $this->withoutVite();
     // Carpeta temporal propia: las pruebas no tocan storage/respaldos ni Google Drive.
     $this->carpeta = storage_path('framework/testing/respaldos-'.uniqid());
     config([
@@ -95,6 +96,15 @@ it('una falla queda en la bitácora con su motivo', function () {
     expect($falla->estado)->toBe('error')->and($falla->mensaje)->toBe('mysqldump no se encontró');
 
     Volt::actingAs(sysdbaRespaldos())->test('aa.respaldos')->assertSee('Falló')->assertSee('mysqldump no se encontró');
+});
+
+it('del error de mysqldump muestra lo que dijo mysqldump', function () {
+    $falla = Respaldo::create(['estado' => 'error', 'mensaje' => "The dump process failed with a none successful exitcode.\nExitcode\n========\n2: Misuse of shell builtins\n\nOutput\n======\n<no output>\n\nError Output\n============\nmysqldump: Got error: 1045: Access denied for user 'root'@'localhost' (using password: YES) when trying to connect\n\n#0 C:\\Laravel\\aa\\vendor\\spatie\\db-dumper\\src\\DbDumper.php(200)"]);
+
+    expect($falla->resumenError())->toBe("mysqldump: Got error: 1045: Access denied for user 'root'@'localhost' (using password: YES) when trying to connect")
+        ->and((new Respaldo(['mensaje' => 'mkdir(): Permission denied']))->resumenError())->toBe('mkdir(): Permission denied');
+
+    Volt::actingAs(sysdbaRespaldos())->test('aa.respaldos')->assertSee('Access denied for user')->assertSee('Ver el error completo');
 });
 
 it('solo descarga zips de la carpeta de respaldos', function () {

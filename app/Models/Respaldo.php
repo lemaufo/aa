@@ -31,6 +31,21 @@ class Respaldo extends Model
         return ($i === 0 ? (string) (int) $bytes : number_format($bytes, 1)).' '.$unidades[$i];
     }
 
+    /**
+     * Lo que importa del error para la pantalla. Cuando falla mysqldump, spatie manda un bloque largo
+     * ("Exitcode ... Error Output ====== mysqldump: Got error: ..."); aquí queda solo lo que dijo mysqldump.
+     */
+    public function resumenError(): string
+    {
+        $mensaje = (string) $this->mensaje;
+
+        if (preg_match('/Error Output\s*=+\s*(.+?)(?:\R\s*\R|#0 |$)/s', $mensaje, $m) && trim($m[1]) !== '') {
+            return trim(preg_replace('/\s+/', ' ', $m[1]));
+        }
+
+        return trim(strtok($mensaje, "\n"));
+    }
+
     public function destino(): string
     {
         return self::DESTINOS[$this->disco] ?? (string) $this->disco;
