@@ -73,9 +73,24 @@ class Dispositivo extends Model
      * Código nuevo para (re)vincular el dispositivo, p. ej. si se borró la cookie del navegador.
      * La llave anterior deja de servir.
      */
+    /** Letras y números del código, sin los que se confunden al leerlos o teclearlos (0/O, 1/I/L). */
+    public const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+    /**
+     * Como se guarda y compara el código: mayúsculas y XXXX-XXXX. Así "ab12cd34", "AB12 CD34" o "ab12-cd34"
+     * (sin guion, con espacios, en minúsculas) son el mismo código.
+     */
+    public static function normalizarCodigo(string $codigo): string
+    {
+        $limpio = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $codigo));
+
+        return strlen($limpio) === 8 ? substr($limpio, 0, 4).'-'.substr($limpio, 4) : $limpio;
+    }
+
     public function nuevoCodigo(): string
     {
-        $codigo = strtoupper(Str::random(4)).'-'.strtoupper(Str::random(4));
+        $letra = fn () => self::ALFABETO[random_int(0, strlen(self::ALFABETO) - 1)];
+        $codigo = implode('', array_map(fn () => $letra(), range(1, 4))).'-'.implode('', array_map(fn () => $letra(), range(1, 4)));
 
         $this->update([
             'codigo_hash' => hash('sha256', $codigo),
@@ -90,7 +105,7 @@ class Dispositivo extends Model
     /** Canjea el código de un dispositivo activo. Devuelve la llave en claro para la cookie, o null si no sirve. */
     public static function activar(string $codigo): ?string
     {
-        $codigo = strtoupper(trim($codigo));
+        $codigo = self::normalizarCodigo($codigo);
 
         $dispositivo = static::query()
             ->where('codigo_hash', hash('sha256', $codigo))
@@ -100,6 +115,8 @@ class Dispositivo extends Model
             ->first();
 
         if (! $dispositivo) {
+            self::anotarRechazo($codigo);
+
             return null;
         }
 
@@ -115,6 +132,27 @@ class Dispositivo extends Model
         DispositivoEvento::anotar($dispositivo, auth()->user(), 'Dispositivo vinculado', 'Se capturó el código en el dispositivo');
 
         return $token;
+    }
+
+    /**
+     * Al usuario se le dice solo "no es válido o ya venció"; en la bitácora queda el motivo real para que el
+     * administrador sepa qué pasó (mal tecleado, vencido, reemplazado por uno nuevo, dispositivo suspendido...).
+     */
+    private static function anotarRechazo(string $codigo): void
+    {
+        $usuario = auth()->user();
+        $quien = $usuario ? "{$usuario->username} ({$usuario->rol->label()})" : 'Sin sesión';
+        $d = static::withTrashed()->where('codigo_hash', hash('sha256', $codigo))->first();
+
+        $motivo = match (true) {
+            $d === null => 'no corresponde a ningún dispositivo: mal tecleado, o ya se generó otro código para ese dispositivo',
+            $d->trashed() => "es de «{$d->nombre}», que fue eliminado",
+            $d->estatus !== EstatusDispositivo::Activo => "es de «{$d->nombre}», que está {$d->estatus->label()}",
+            $d->activado_at !== null => "es de «{$d->nombre}», que ya se activó",
+            default => "es de «{$d->nombre}» y venció el ".$d->codigo_expira_at?->translatedFormat('j M Y, H:i'),
+        };
+
+        DispositivoEvento::anotar($d, $usuario, 'Código rechazado', "{$quien} capturó un código que {$motivo}");
     }
 
     /** Mensaje para el dispositivo que no puede operar. */

@@ -83,6 +83,43 @@ it('activa el dispositivo con un código válido y desde entonces entra', functi
     conLlave($this, $llave)->get(route('inicio'))->assertOk();
 });
 
+it('acepta el código sin guion, con espacios o en minúsculas', function (callable $como) {
+    [$d, $codigo] = altaDispositivo();
+
+    expect(activarEquipo($this, $como($codigo)))->toHaveLength(64)
+        ->and($d->fresh()->conexion())->toBe('Vinculado');
+})->with([
+    'sin guion' => [fn (string $c) => str_replace('-', '', $c)],
+    'con espacios' => [fn (string $c) => ' '.str_replace('-', ' ', $c).' '],
+    'en minúsculas sin guion' => [fn (string $c) => strtolower(str_replace('-', '', $c))],
+]);
+
+it('los códigos nuevos no traen caracteres que se confunden (0/O, 1/I/L)', function () {
+    [$d] = altaDispositivo();
+
+    foreach (range(1, 30) as $_) {
+        expect($d->nuevoCodigo())->toMatch('/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/');
+    }
+});
+
+it('al rechazar un código anota el motivo real en la bitácora', function () {
+    [$d, $codigo] = altaDispositivo();
+    $nuevo = $d->nuevoCodigo(); // el administrador generó otro: el primero ya no sirve
+
+    expect(activarEquipo($this, $codigo))->toBeNull()
+        ->and(DispositivoEvento::latest('id')->value('detalle'))->toContain('ya se generó otro código');
+
+    $d->update(['estatus' => EstatusDispositivo::Suspendido]);
+    expect(activarEquipo($this, $nuevo))->toBeNull()
+        ->and(DispositivoEvento::latest('id')->value('detalle'))->toContain('que está Suspendido');
+
+    $d->update(['estatus' => EstatusDispositivo::Activo]);
+    $this->travel((int) config('aa.dispositivos.codigo_vigencia_horas') + 1)->hours();
+    expect(activarEquipo($this, $nuevo))->toBeNull()
+        ->and(DispositivoEvento::latest('id')->value('detalle'))->toContain('venció el')
+        ->and(DispositivoEvento::latest('id')->value('accion'))->toBe('Código rechazado');
+});
+
 it('rechaza un código ya usado o vencido', function () {
     [, $usado] = altaDispositivo();
     expect(activarEquipo($this, $usado))->not->toBeNull();

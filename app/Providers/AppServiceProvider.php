@@ -37,6 +37,12 @@ class AppServiceProvider extends ServiceProvider
         // Para que las acciones de Livewire (no solo la carga de la página) también exijan equipo autorizado.
         Livewire::addPersistentMiddleware([DispositivoAutorizado::class]);
 
+        // IIS (FastCGI) no siempre hereda SystemRoot a PHP. Sin ella, los programas que PHP lanza (mysqldump en
+        // los respaldos) no pueden abrir conexiones: "Can't create TCP/IP socket (10106)".
+        if (PHP_OS_FAMILY === 'Windows' && getenv('SystemRoot') === false) {
+            putenv('SystemRoot='.($_SERVER['SYSTEMROOT'] ?? $_SERVER['SystemRoot'] ?? getenv('windir') ?: 'C:\\Windows'));
+        }
+
         // Disco "google" para los respaldos: Google Drive con el refresh token de aa:google-drive-token.
         Storage::extend('google', function ($app, array $config) {
             $cliente = new \Google\Client;

@@ -51,6 +51,16 @@ it('solo SYSDBA entra a Respaldos', function () {
     }
 });
 
+it('dice con qué cuenta corre PHP y si puede escribir en las carpetas del respaldo', function () {
+    Volt::actingAs(sysdbaRespaldos())->test('aa.respaldos')
+        ->assertSee('PHP corre como:')
+        ->assertSee($this->carpeta)
+        ->assertSee('se puede escribir')
+        ->assertDontSee('sin permiso de escritura');
+
+    expect(is_dir($this->carpeta.'/.tmp'))->toBeTrue();
+});
+
 it('el menú muestra Respaldos solo a SYSDBA', function () {
     $this->actingAs(sysdbaRespaldos())->get(route('inicio'))->assertSee(route('respaldos'));
     $this->actingAs(usuario(Rol::Admin))->get(route('inicio'))->assertDontSee(route('respaldos'));

@@ -30,6 +30,29 @@ new #[Title('Respaldos')] class extends Component {
         ];
     }
 
+    /**
+     * Para resolver "Permission denied" en IIS: con qué cuenta de Windows corre PHP y si puede escribir en las dos
+     * carpetas que usa el respaldo (donde arma el zip y donde lo guarda). Las crea si no existen.
+     */
+    #[Computed]
+    public function diagnostico(): array
+    {
+        $cuenta = PHP_OS_FAMILY === 'Windows' ? trim((string) @shell_exec('whoami')) : (string) get_current_user();
+
+        $carpetas = collect([
+            'Donde se guardan' => config('filesystems.disks.respaldos.root'),
+            'Donde se arma el zip' => config('backup.backup.temporary_directory'),
+        ])->map(function ($ruta) {
+            if (! is_dir($ruta)) {
+                @mkdir($ruta, 0775, true);
+            }
+
+            return ['ruta' => $ruta, 'ok' => is_dir($ruta) && is_writable($ruta)];
+        });
+
+        return ['cuenta' => $cuenta ?: 'desconocida', 'carpetas' => $carpetas->all()];
+    }
+
     /** Respaldos que hay en la carpeta del servidor, el más reciente primero. */
     #[Computed]
     public function archivos(): array
@@ -103,6 +126,20 @@ new #[Title('Respaldos')] class extends Component {
                 </span>
                 <span class="text-[15px] text-acero">{{ $detalle }}</span>
             </div>
+        @endforeach
+    </section>
+
+    @php($d = $this->diagnostico)
+    <section class="panel grid gap-2 px-5 py-4 text-[15px]" aria-label="Permisos de carpetas">
+        <p><span class="font-semibold">PHP corre como:</span> <code>{{ $d['cuenta'] }}</code></p>
+        @foreach ($d['carpetas'] as $titulo => $c)
+            <p class="flex flex-wrap items-center gap-2">
+                <x-aa.icon :name="$c['ok'] ? 'check-circle' : 'exclamation-triangle'" @class(['text-ok' => $c['ok'], 'text-peligro' => ! $c['ok']]) />
+                <span class="font-semibold">{{ $titulo }}:</span> <code>{{ $c['ruta'] }}</code>
+                <span @class(['text-acero' => $c['ok'], 'text-peligro font-semibold' => ! $c['ok']])>
+                    {{ $c['ok'] ? 'se puede escribir' : 'sin permiso de escritura para '.$d['cuenta'] }}
+                </span>
+            </p>
         @endforeach
     </section>
 
