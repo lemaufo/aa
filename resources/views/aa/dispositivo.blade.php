@@ -21,7 +21,9 @@
                 <p class="mt-2 text-acero">SYSDBA: si es la primera máquina, escribe el <b class="text-tinta">código inicial</b> que se configuró en el servidor.</p>
             @endif
 
-            <form method="POST" action="{{ route('dispositivo.activar') }}" class="mt-6 grid gap-4">
+            {{-- Se envía una sola vez: un segundo envío del mismo código ya lo encontraría usado. --}}
+            <form method="POST" action="{{ route('dispositivo.activar') }}" class="mt-6 grid gap-4"
+                  onsubmit="if (this.dataset.enviado) return false; this.dataset.enviado = 1; this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Autorizando...';">
                 @csrf
                 <x-aa.campo label="Código del dispositivo" for="codigo" :error="$errors->first('codigo')">
                     <input id="codigo" name="codigo" type="text" class="input font-display text-2xl font-semibold uppercase" placeholder="AB12-CD34" maxlength="64"

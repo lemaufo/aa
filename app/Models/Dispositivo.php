@@ -102,17 +102,22 @@ class Dispositivo extends Model
         return $codigo;
     }
 
-    /** Canjea el código de un dispositivo activo. Devuelve la llave en claro para la cookie, o null si no sirve. */
-    public static function activar(string $codigo): ?string
+    /** Dispositivo activo cuyo código vigente es este (sin canjearlo), o null. */
+    public static function porCodigo(string $codigo): ?self
     {
-        $codigo = self::normalizarCodigo($codigo);
-
-        $dispositivo = static::query()
-            ->where('codigo_hash', hash('sha256', $codigo))
+        return static::query()
+            ->where('codigo_hash', hash('sha256', self::normalizarCodigo($codigo)))
             ->where('estatus', EstatusDispositivo::Activo)
             ->whereNull('activado_at')
             ->where('codigo_expira_at', '>', now())
             ->first();
+    }
+
+    /** Canjea el código de un dispositivo activo. Devuelve la llave en claro para la cookie, o null si no sirve. */
+    public static function activar(string $codigo): ?string
+    {
+        $codigo = self::normalizarCodigo($codigo);
+        $dispositivo = self::porCodigo($codigo);
 
         if (! $dispositivo) {
             self::anotarRechazo($codigo);

@@ -120,6 +120,34 @@ it('al rechazar un código anota el motivo real en la bitácora', function () {
         ->and(DispositivoEvento::latest('id')->value('accion'))->toBe('Código rechazado');
 });
 
+it('si la MAC del equipo no es la registrada no gasta el código; al corregir la MAC el mismo código sirve', function () {
+    config(['aa.dispositivos.validar_mac' => true]);
+    [$d, $codigo] = altaDispositivo('ALMACEN1', 'CC:96:E5:07:52:A5');
+    macEnLaRed('11:22:33:44:55:66');
+
+    $this->actingAs(usuario(Rol::Cedis))->post(route('dispositivo.activar'), ['codigo' => $codigo])
+        ->assertSessionHasErrors(['codigo' => 'Este código es de «ALMACEN1», registrado con la MAC CC:96:E5:07:52:A5, pero este equipo tiene la MAC 11:22:33:44:55:66. Pide al administrador que corrija la MAC del dispositivo (o que dé de alta este equipo) y vuelve a escribir el mismo código.'])
+        ->assertCookieMissing(config('aa.dispositivos.cookie'));
+
+    expect($d->fresh()->conexion())->toBe('Esperando activación')
+        ->and(accionesDe($d))->toContain('MAC no coincide al activar');
+
+    $d->update(['mac' => '11:22:33:44:55:66']); // el administrador corrige la MAC en Editar
+    $llave = activarEquipo($this, $codigo);
+
+    expect($llave)->toHaveLength(64);
+    conLlave($this, $llave)->get(route('inicio'))->assertOk();
+});
+
+it('si el código se manda dos veces y la primera ya activó, la segunda entra en lugar de marcar error', function () {
+    [, $codigo] = altaDispositivo();
+    $llave = activarEquipo($this, $codigo);
+
+    conLlave($this, $llave)->post(route('dispositivo.activar'), ['codigo' => $codigo])
+        ->assertRedirect(route('inicio'))
+        ->assertSessionHasNoErrors();
+});
+
 it('rechaza un código ya usado o vencido', function () {
     [, $usado] = altaDispositivo();
     expect(activarEquipo($this, $usado))->not->toBeNull();
@@ -380,7 +408,8 @@ it('SYSDBA autoriza la primera máquina con el código inicial, y ese código si
     conLlave($this, $llave, $sysdba)->get(route('inicio'))->assertOk();
     conLlave($this, $llave, $sysdba)->get(route('dispositivos'))->assertOk();
 
-    // Otra vez (otro navegador): ya se usó.
+    // Otra vez (otro navegador, sin la llave): ya se usó.
+    $this->defaultCookies = [];
     canjearCodigo($this, $sysdba, 'K7Q2-M9XA')->assertSessionHasErrors(['codigo' => 'El código inicial ya se usó. Para autorizar otra máquina, pon uno nuevo en el .env del servidor o pide un código al administrador.']);
     expect(Dispositivo::count())->toBe(1);
 

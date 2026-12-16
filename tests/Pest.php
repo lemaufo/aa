@@ -13,6 +13,8 @@
 
 pest()->extend(Tests\TestCase::class)
     ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+    // Las pruebas no necesitan los assets compilados (public/build): corren aunque no se haya hecho npm run build.
+    ->beforeEach(fn () => $this->withoutVite())
     ->in('Feature');
 
 /*
