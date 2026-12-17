@@ -48,7 +48,16 @@ class AppServiceProvider extends ServiceProvider
             $cliente = new \Google\Client;
             $cliente->setClientId((string) $config['clientId']);
             $cliente->setClientSecret((string) $config['clientSecret']);
-            $cliente->refreshToken((string) $config['refreshToken']);
+            $token = $cliente->refreshToken((string) $config['refreshToken']);
+
+            // Google no lanza excepción si rechaza el refresh token: devuelve el error y la llamada siguiente sale con un
+            // 401 "Login Required" que no dice por qué. Mejor decirlo aquí.
+            if (isset($token['error'])) {
+                throw new \RuntimeException('Google Drive rechazó el permiso ('.$token['error'].': '
+                    .($token['error_description'] ?? 'sin detalle').'). Revisa GOOGLE_DRIVE_CLIENT_ID, '
+                    .'GOOGLE_DRIVE_CLIENT_SECRET y GOOGLE_DRIVE_REFRESH_TOKEN en el .env, o genera otro token con '
+                    .'php artisan aa:google-drive-token.');
+            }
 
             $adaptador = new GoogleDriveAdapter(new \Google\Service\Drive($cliente), $config['folder'] ?? '/');
 
