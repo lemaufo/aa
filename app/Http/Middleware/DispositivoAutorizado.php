@@ -49,7 +49,7 @@ class DispositivoAutorizado
                 ->with('bloqueo', 'La llave de este navegador es de otro dispositivo. Pide al administrador un código para este equipo.');
         }
 
-        $dispositivo->marcarUso();
+        $dispositivo->marcarUso($request->user());
 
         return $next($request);
     }

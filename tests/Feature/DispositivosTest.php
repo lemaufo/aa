@@ -7,6 +7,7 @@ use App\Models\DispositivoEvento;
 use App\Models\User;
 use App\Services\MacRed;
 use Illuminate\Support\Facades\Process;
+use Livewire\Livewire;
 use Livewire\Volt\Volt;
 
 // Dispositivos autorizados (AA_DISPOSITIVOS=true en el servidor): solo los dispositivos activos entran a la app.
@@ -449,4 +450,88 @@ it('el código inicial está apagado si viene vacío o tiene menos de 8 caracter
     canjearCodigo($this, sysdba(), 'K7Q2-M9XA')->assertRedirect(route('inicio'));
 
     expect(Dispositivo::where('nombre', 'PC Administración (SYSDBA)')->value('mac'))->toBeNull();
+});
+
+/** Dispositivo activo y vinculado, con su llave. Con $admin, como si un administrador ya hubiera entrado desde él. */
+function equipoVinculado(string $nombre, string $mac, bool $admin = false): array
+{
+    [$d, $codigo] = altaDispositivo($nombre, $mac);
+    $llave = Dispositivo::activar($codigo);
+
+    if ($admin) {
+        $d->forceFill(['uso_admin_at' => now()])->save();
+    }
+
+    return [$d->refresh(), $llave];
+}
+
+it('anota desde qué dispositivos entra un administrador', function () {
+    [$caja, $llaveCaja] = equipoVinculado('Caja Centro', 'AA:BB:CC:00:00:01');
+    [$oficina, $llaveOficina] = equipoVinculado('Oficina', 'AA:BB:CC:00:00:02');
+
+    conLlave($this, $llaveCaja, usuario(Rol::Cajero))->get(route('inicio'))->assertOk();
+    conLlave($this, $llaveOficina, usuario(Rol::Admin))->get(route('inicio'))->assertOk();
+
+    expect($caja->refresh()->uso_admin_at)->toBeNull()
+        ->and($oficina->refresh()->uso_admin_at)->not->toBeNull();
+});
+
+it('solo SYSDBA puede cambiar o eliminar el equipo del SYSDBA (el del código inicial)', function () {
+    [$suyo] = equipoVinculado('PC Administración (SYSDBA)', 'AA:BB:CC:00:00:AA');
+    $suyo->forceFill(['codigo_inicial_hash' => hash('sha256', 'K7Q2-M9XA')])->save();
+    equipoVinculado('Oficina', 'AA:BB:CC:00:00:02', admin: true);
+
+    $otroAdmin = usuario(Rol::Admin);
+    foreach ([['eliminar', $suyo->id], ['cambiarEstatus', $suyo->id, 'suspendido'], ['cambiarEstatus', $suyo->id, 'baja'], ['nuevoCodigo', $suyo->id], ['editar', $suyo->id]] as $llamada) {
+        Volt::actingAs($otroAdmin)->test('aa.dispositivos')->call(...$llamada)
+            ->assertDispatched('toast', tipo: 'error')->assertSet('editando', null)->assertSet('codigoNuevo', null);
+    }
+
+    expect($suyo->refresh()->operable())->toBeTrue()
+        ->and($suyo->estatus)->toBe(EstatusDispositivo::Activo)
+        ->and(accionesDe($suyo))->toContain('Cambio no permitido')
+        ->and(Volt::actingAs($otroAdmin)->test('aa.dispositivos')->html())->toContain('Equipo del SYSDBA: solo SYSDBA lo cambia.');
+
+    // SYSDBA sí (desde otro equipo, y quedando otro equipo de administrador).
+    Volt::actingAs(sysdba())->test('aa.dispositivos')->call('cambiarEstatus', $suyo->id, 'suspendido')->assertDispatched('toast', tipo: 'ok');
+    expect($suyo->refresh()->estatus)->toBe(EstatusDispositivo::Suspendido);
+});
+
+it('no deja suspender, dar de baja, eliminar ni regenerar el código del equipo que se está usando', function () {
+    [$este, $llave] = equipoVinculado('Oficina', 'AA:BB:CC:00:00:02', admin: true);
+    equipoVinculado('Oficina 2', 'AA:BB:CC:00:00:03', admin: true);
+    $admin = usuario(Rol::Admin);
+
+    foreach ([['eliminar', $este->id], ['cambiarEstatus', $este->id, 'suspendido'], ['cambiarEstatus', $este->id, 'baja'], ['nuevoCodigo', $este->id]] as $llamada) {
+        Livewire::withCookie(config('aa.dispositivos.cookie'), $llave)->actingAs($admin)->test('aa.dispositivos')->call(...$llamada)
+            ->assertDispatched('toast', tipo: 'error', mensaje: 'Oficina es el equipo que estás usando. Hazlo desde otro dispositivo autorizado.');
+    }
+
+    expect($este->refresh()->operable())->toBeTrue()->and($este->token_hash)->toBe(hash('sha256', $llave));
+
+    // Desde otro equipo, sí. (La cookie de prueba de Livewire se queda puesta: se vacía.)
+    Livewire::withCookie(config('aa.dispositivos.cookie'), '');
+    Volt::actingAs($admin)->test('aa.dispositivos')->call('eliminar', $este->id)->assertDispatched('toast', tipo: 'ok');
+    expect($este->refresh()->trashed())->toBeTrue();
+});
+
+it('no deja sin ningún equipo de administrador; reactivar siempre se puede', function () {
+    [$unico] = equipoVinculado('Oficina', 'AA:BB:CC:00:00:02', admin: true);
+    [$caja] = equipoVinculado('Caja Centro', 'AA:BB:CC:00:00:01');
+    $admin = usuario(Rol::Admin);
+
+    foreach ([['eliminar', $unico->id], ['cambiarEstatus', $unico->id, 'suspendido'], ['cambiarEstatus', $unico->id, 'baja']] as $llamada) {
+        Volt::actingAs($admin)->test('aa.dispositivos')->call(...$llamada)->assertDispatched('toast', tipo: 'error');
+    }
+    expect($unico->refresh()->operable())->toBeTrue()
+        ->and(Volt::actingAs($admin)->test('aa.dispositivos')->html())->toContain('Último equipo de administrador.');
+
+    // Un equipo que no es de administrador se elimina normal.
+    Volt::actingAs($admin)->test('aa.dispositivos')->call('eliminar', $caja->id)->assertDispatched('toast', tipo: 'ok');
+
+    // Con otro equipo de administrador, el primero ya se puede suspender, y luego reactivar.
+    equipoVinculado('Oficina 2', 'AA:BB:CC:00:00:03', admin: true);
+    Volt::actingAs($admin)->test('aa.dispositivos')->call('cambiarEstatus', $unico->id, 'suspendido')->assertDispatched('toast', tipo: 'ok');
+    Volt::actingAs($admin)->test('aa.dispositivos')->call('cambiarEstatus', $unico->id, 'activo')->assertDispatched('toast', tipo: 'ok');
+    expect($unico->refresh()->operable())->toBeTrue();
 });

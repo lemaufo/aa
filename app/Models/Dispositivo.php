@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\EstatusDispositivo;
+use App\Enums\Rol;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -29,6 +31,7 @@ class Dispositivo extends Model
             'codigo_expira_at' => 'datetime',
             'activado_at' => 'datetime',
             'ultimo_uso_at' => 'datetime',
+            'uso_admin_at' => 'datetime',
             'revocado_at' => 'datetime',
         ];
     }
@@ -194,10 +197,57 @@ class Dispositivo extends Model
         return static::withTrashed()->where('token_hash', hash('sha256', $token))->first();
     }
 
-    public function marcarUso(): void
+    public function marcarUso(?User $usuario = null): void
     {
+        $cambios = [];
+
         if ($this->ultimo_uso_at === null || $this->ultimo_uso_at->diffInMinutes(now()) >= 5) {
-            $this->forceFill(['ultimo_uso_at' => now()])->save();
+            $cambios['ultimo_uso_at'] = now();
         }
+
+        if ($usuario?->rol === Rol::Admin && ($this->uso_admin_at === null || $this->uso_admin_at->diffInMinutes(now()) >= 5)) {
+            $cambios['uso_admin_at'] = now();
+        }
+
+        if ($cambios !== []) {
+            $this->forceFill($cambios)->save();
+        }
+    }
+
+    /** El primer equipo, autorizado por SYSDBA con el código inicial. */
+    public function esDeSysdba(): bool
+    {
+        return $this->codigo_inicial_hash !== null;
+    }
+
+    /** Dispositivos que operan y desde los que entra un administrador (o el del SYSDBA). */
+    public function scopeDeAdministrador(Builder $query): void
+    {
+        $query->where('estatus', EstatusDispositivo::Activo)
+            ->where(fn ($q) => $q->whereNotNull('uso_admin_at')->orWhereNotNull('codigo_inicial_hash'));
+    }
+
+    /**
+     * Por qué este administrador no puede cambiar este dispositivo; null si sí puede.
+     *
+     * @param  bool  $quitaAcceso  Suspender, dar de baja o eliminar (no "Nuevo código" ni editar).
+     */
+    public function proteccionPara(User $usuario, ?self $actual, bool $quitaAcceso): ?string
+    {
+        if ($this->esDeSysdba() && ! $usuario->esSysdba()) {
+            return "{$this->nombre} es el equipo del SYSDBA: solo el usuario SYSDBA puede cambiarlo o eliminarlo.";
+        }
+
+        if ($actual?->is($this)) {
+            return "{$this->nombre} es el equipo que estás usando. Hazlo desde otro dispositivo autorizado.";
+        }
+
+        if ($quitaAcceso && $this->operable() && static::deAdministrador()->whereKey($this->id)->exists()
+            && static::deAdministrador()->whereKeyNot($this->id)->doesntExist()) {
+            return "{$this->nombre} es el último equipo autorizado de un administrador. Autoriza primero otro equipo "
+                .'desde el que entre un administrador; si no, nadie podría volver a entrar a Dispositivos.';
+        }
+
+        return null;
     }
 }

@@ -56,6 +56,35 @@ new #[Title('Dispositivos autorizados')] class extends Component {
             ->get();
     }
 
+    /** El dispositivo desde donde se está trabajando (por la llave de su cookie). */
+    #[Computed]
+    public function actual(): ?Dispositivo
+    {
+        return Dispositivo::porLlave(request()->cookie(config('aa.dispositivos.cookie')));
+    }
+
+    /**
+     * Si no se puede: avisa y lo anota. Lo protegido: el equipo del SYSDBA (solo SYSDBA), el equipo que se está
+     * usando y el último equipo de administrador (para no quedar sin nadie que pueda generar códigos).
+     */
+    private function protegido(Dispositivo $d, bool $quitaAcceso, string $intento): bool
+    {
+        $motivo = $d->proteccionPara(auth()->user(), $this->actual, $quitaAcceso);
+
+        if ($motivo !== null) {
+            DispositivoEvento::anotar($d, auth()->user(), 'Cambio no permitido', "{$intento}: {$motivo}");
+            $this->dispatch('toast', tipo: 'error', mensaje: $motivo);
+        }
+
+        return $motivo !== null;
+    }
+
+    /** Solo SYSDBA edita su propio equipo (el del código inicial). */
+    private function soloSysdba(Dispositivo $d): bool
+    {
+        return $d->esDeSysdba() && ! auth()->user()->esSysdba();
+    }
+
     #[Computed]
     public function conteo(): array
     {
@@ -78,6 +107,12 @@ new #[Title('Dispositivos autorizados')] class extends Component {
     {
         $d = Dispositivo::findOrFail($id);
         abort_if($d->estatus === EstatusDispositivo::Baja, 403);
+
+        if ($this->soloSysdba($d)) {
+            $this->dispatch('toast', tipo: 'error', mensaje: "{$d->nombre} es el equipo del SYSDBA: solo el usuario SYSDBA puede cambiarlo.");
+
+            return;
+        }
 
         $this->editando = $d->id;
         $this->nombre = $d->nombre;
@@ -124,7 +159,7 @@ new #[Title('Dispositivos autorizados')] class extends Component {
         }
 
         $d = Dispositivo::findOrFail($this->editando);
-        abort_if($d->estatus === EstatusDispositivo::Baja, 403);
+        abort_if($d->estatus === EstatusDispositivo::Baja || $this->soloSysdba($d), 403);
 
         $cambios = collect(['nombre' => 'Nombre', 'mac' => 'MAC'])
             ->filter(fn ($etiqueta, $campo) => $d->{$campo} !== $datos[$campo])
@@ -148,6 +183,10 @@ new #[Title('Dispositivos autorizados')] class extends Component {
         // Solo las transiciones permitidas: Baja es definitiva.
         abort_unless($nuevo && in_array($nuevo, $d->estatus->siguientes(), true), 403);
 
+        if ($this->protegido($d, $nuevo !== EstatusDispositivo::Activo, 'Cambiar a '.$nuevo->label())) {
+            return;
+        }
+
         $anterior = $d->estatus;
         $d->update(['estatus' => $nuevo] + ($nuevo === EstatusDispositivo::Baja
             // Baja anula el código pendiente. La llave se conserva para reconocer al dispositivo, bloquearlo y anotarlo.
@@ -162,6 +201,10 @@ new #[Title('Dispositivos autorizados')] class extends Component {
     public function eliminar(int $id): void
     {
         $d = Dispositivo::findOrFail($id);
+
+        if ($this->protegido($d, true, 'Eliminar')) {
+            return;
+        }
 
         $d->update(['revocado_at' => $d->revocado_at ?? now(), 'codigo_hash' => null]);
         $d->delete();
@@ -181,6 +224,10 @@ new #[Title('Dispositivos autorizados')] class extends Component {
     {
         $d = Dispositivo::findOrFail($id);
         abort_unless($d->operable(), 403);
+
+        if ($this->protegido($d, false, 'Nuevo código')) {
+            return;
+        }
 
         $this->codigoNuevo = ['nombre' => $d->nombre, 'codigo' => $d->nuevoCodigo()];
         DispositivoEvento::anotar($d, auth()->user(), 'Código nuevo generado', 'La llave anterior deja de servir');
@@ -283,16 +330,26 @@ new #[Title('Dispositivos autorizados')] class extends Component {
                                 {{ $d->conexion() }}@if ($d->ultimo_uso_at)<br>Último uso {{ $d->ultimo_uso_at->diffForHumans() }}@endif
                             </td>
                             <td class="px-5 py-3">
+                                @php
+                                    $soloSysdba = $d->esDeSysdba() && ! auth()->user()->esSysdba();
+                                    $esActual = $this->actual?->is($d);
+                                    $ultimoAdmin = $d->proteccionPara(auth()->user(), null, true) !== null && ! $soloSysdba;
+                                @endphp
+                                @if ($soloSysdba || $esActual || $ultimoAdmin)
+                                    <p class="mb-2 text-right text-[13px] text-acero">
+                                        {{ $soloSysdba ? 'Equipo del SYSDBA: solo SYSDBA lo cambia.' : ($esActual ? 'Este es tu equipo actual.' : 'Último equipo de administrador.') }}
+                                    </p>
+                                @endif
                                 <div class="flex flex-wrap justify-end gap-2">
-                                    @if ($d->estatus !== EstatusDispositivo::Baja)
+                                    @if ($d->estatus !== EstatusDispositivo::Baja && ! $soloSysdba)
                                         <button type="button" wire:click="editar({{ $d->id }})" class="btn btn-secundario">Editar</button>
                                     @endif
-                                    @if ($d->operable())
+                                    @if ($d->operable() && ! $soloSysdba && ! $esActual)
                                         <button type="button" wire:click="nuevoCodigo({{ $d->id }})"
                                                 wire:confirm="¿Generar un código nuevo para {{ $d->nombre }}? La llave actual de ese dispositivo dejará de servir."
                                                 class="btn btn-secundario">Nuevo código</button>
                                     @endif
-                                    @foreach ($d->estatus->siguientes() as $s)
+                                    @foreach ($soloSysdba || $esActual ? [] : array_filter($d->estatus->siguientes(), fn ($s) => $s === EstatusDispositivo::Activo || ! $ultimoAdmin) as $s)
                                         <button type="button" wire:click="cambiarEstatus({{ $d->id }}, '{{ $s->value }}')"
                                                 wire:confirm="{{ match ($s) {
                                                     EstatusDispositivo::Activo => '¿Reactivar '.$d->nombre.'?',
@@ -303,9 +360,11 @@ new #[Title('Dispositivos autorizados')] class extends Component {
                                             {{ match ($s) { EstatusDispositivo::Activo => 'Reactivar', EstatusDispositivo::Suspendido => 'Suspender', EstatusDispositivo::Baja => 'Dar de baja' } }}
                                         </button>
                                     @endforeach
-                                    <button type="button" wire:click="eliminar({{ $d->id }})"
-                                            wire:confirm="¿Eliminar {{ $d->nombre }} de la lista de autorizados? Es definitivo: ya no podrá usar el sistema."
-                                            class="btn btn-secundario text-peligro">Eliminar</button>
+                                    @unless ($soloSysdba || $esActual || $ultimoAdmin)
+                                        <button type="button" wire:click="eliminar({{ $d->id }})"
+                                                wire:confirm="¿Eliminar {{ $d->nombre }} de la lista de autorizados? Es definitivo: ya no podrá usar el sistema."
+                                                class="btn btn-secundario text-peligro">Eliminar</button>
+                                    @endunless
                                 </div>
                             </td>
                         </tr>
